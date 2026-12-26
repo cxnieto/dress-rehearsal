@@ -1,0 +1,19 @@
+setup = "setup.sql"
+
+[[query]]
+name = "open an order"
+sql = "SELECT id, status, total FROM orders WHERE id = :id"
+per_second = 50
+values = { id = "SELECT id FROM orders TABLESAMPLE SYSTEM (0.2) LIMIT 2000" }
+
+[[query]]
+name = "a customer's orders"
+sql = "SELECT id, status FROM orders WHERE customer_id = :customer ORDER BY id DESC LIMIT 20"
+per_second = 20
+values = { customer = "SELECT id FROM customers ORDER BY random() LIMIT 500" }
+
+[[query]]
+name = "customer name"
+sql = "SELECT name FROM customers WHERE id = :customer"
+per_second = 20
+values = { customer = "SELECT id FROM customers ORDER BY random() LIMIT 500" }

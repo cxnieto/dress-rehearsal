@@ -1,0 +1,213 @@
+[
+ {
+  "change": "add a nullable column",
+  "expected": "fine",
+  "judged": "fine",
+  "stopped": 0.0,
+  "seconds": 0.0,
+  "waiting": 0,
+  "says": ""
+ },
+ {
+  "change": "add a column with a constant default",
+  "expected": "fine",
+  "judged": "fine",
+  "stopped": 0.0,
+  "seconds": 0.0,
+  "waiting": 0,
+  "says": ""
+ },
+ {
+  "change": "add a column with a random default",
+  "expected": "blocks",
+  "judged": "blocks",
+  "stopped": 3.56,
+  "seconds": 3.6,
+  "waiting": 8,
+  "says": ""
+ },
+ {
+  "change": "create an index",
+  "expected": "blocks",
+  "judged": "blocks",
+  "stopped": 0.94,
+  "seconds": 1.04,
+  "waiting": 1,
+  "says": "",
+  "safer_stopped": 0.0,
+  "safer_judged": "fine",
+  "plan": [
+   "CREATE INDEX CONCURRENTLY orders_total ON orders (total, created_at, customer_id)"
+  ]
+ },
+ {
+  "change": "create an index concurrently",
+  "expected": "fine",
+  "judged": "fine",
+  "stopped": 0.0,
+  "seconds": 1.13,
+  "waiting": 0,
+  "says": ""
+ },
+ {
+  "change": "change integer to bigint",
+  "expected": "blocks",
+  "judged": "blocks",
+  "stopped": 1.51,
+  "seconds": 1.54,
+  "waiting": 8,
+  "says": ""
+ },
+ {
+  "change": "widen a varchar",
+  "expected": "fine",
+  "judged": "fine",
+  "stopped": 0.0,
+  "seconds": 0.0,
+  "waiting": 0,
+  "says": ""
+ },
+ {
+  "change": "shorten numbers",
+  "expected": "loses",
+  "judged": "loses",
+  "stopped": 1.8,
+  "seconds": 1.87,
+  "waiting": 7,
+  "says": "orders.total: 1,500,000 values changed, for example '0.01' became '0'"
+ },
+ {
+  "change": "rename a column",
+  "expected": "fails",
+  "judged": "fails",
+  "stopped": 0.0,
+  "seconds": 0.0,
+  "waiting": 0,
+  "says": "column orders.status is gone, with 1,500,000 values"
+ },
+ {
+  "change": "drop a column in use",
+  "expected": "fails",
+  "judged": "fails",
+  "stopped": 0.0,
+  "seconds": 0.0,
+  "waiting": 0,
+  "says": "column orders.status is gone, with 1,500,000 values"
+ },
+ {
+  "change": "drop a column nobody reads",
+  "expected": "loses",
+  "judged": "loses",
+  "stopped": 0.0,
+  "seconds": 0.0,
+  "waiting": 0,
+  "says": "column customers.phone is gone, with 6,666 values"
+ },
+ {
+  "change": "set not null",
+  "expected": "blocks",
+  "judged": "fine",
+  "stopped": 0.22,
+  "seconds": 0.24,
+  "waiting": 8,
+  "says": "",
+  "safer_stopped": 0.0,
+  "safer_judged": "fine",
+  "plan": [
+   "ALTER TABLE orders ADD CONSTRAINT address_not_null CHECK (address IS NOT NULL) NOT VALID",
+   "ALTER TABLE orders VALIDATE CONSTRAINT address_not_null",
+   "ALTER TABLE orders ALTER COLUMN address SET NOT NULL",
+   "ALTER TABLE orders DROP CONSTRAINT address_not_null"
+  ]
+ },
+ {
+  "change": "not null over existing nulls",
+  "expected": "fails",
+  "judged": "fails",
+  "stopped": 0.0,
+  "seconds": 0.0,
+  "waiting": 0,
+  "says": "column \"phone\" of relation \"customers\" contains null values"
+ },
+ {
+  "change": "add a unique rule",
+  "expected": "blocks",
+  "judged": "blocks",
+  "stopped": 1.67,
+  "seconds": 1.69,
+  "waiting": 8,
+  "says": "",
+  "safer_stopped": 0.0,
+  "safer_judged": "fine",
+  "plan": [
+   "CREATE UNIQUE INDEX CONCURRENTLY orders_code ON orders (code)",
+   "ALTER TABLE orders ADD CONSTRAINT orders_code UNIQUE USING INDEX orders_code"
+  ]
+ },
+ {
+  "change": "unique over duplicates",
+  "expected": "fails",
+  "judged": "fails",
+  "stopped": 0.1,
+  "seconds": 0.12,
+  "waiting": 7,
+  "says": "could not create unique index \"one_each\""
+ },
+ {
+  "change": "add a foreign key",
+  "expected": "blocks",
+  "judged": "fine",
+  "stopped": 0.07,
+  "seconds": 0.17,
+  "waiting": 1,
+  "says": "",
+  "safer_stopped": 0.0,
+  "safer_judged": "fine",
+  "plan": [
+   "ALTER TABLE orders ADD CONSTRAINT orders_customer FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+   "ALTER TABLE orders VALIDATE CONSTRAINT orders_customer"
+  ]
+ },
+ {
+  "change": "delete old rows",
+  "expected": "loses",
+  "judged": "loses",
+  "stopped": 0.0,
+  "seconds": 0.0,
+  "waiting": 0,
+  "says": "orders: 5,000 rows are gone"
+ },
+ {
+  "change": "column that needs a table rewrite, then an index",
+  "expected": "blocks",
+  "judged": "blocks",
+  "stopped": 1.78,
+  "seconds": 1.84,
+  "waiting": 8,
+  "says": "",
+  "safer_stopped": 1.61,
+  "safer_judged": "blocks",
+  "plan": [
+   "ALTER TABLE orders ADD COLUMN day date GENERATED ALWAYS AS ((created_at AT TIME ZONE 'UTC')::date) STORED",
+   "CREATE INDEX CONCURRENTLY orders_day ON orders (day)"
+  ]
+ },
+ {
+  "change": "a new rule on new rows only",
+  "expected": "fine",
+  "judged": "fine",
+  "stopped": 0.0,
+  "seconds": 0.0,
+  "waiting": 0,
+  "says": ""
+ },
+ {
+  "change": "create a table",
+  "expected": "fine",
+  "judged": "fine",
+  "stopped": 0.0,
+  "seconds": 0.01,
+  "waiting": 0,
+  "says": ""
+ }
+]

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Rehearsal</title>
+<style>
+  :root { --ink: #1f2a37; --dim: #5d6b7c; --bg: #f7f8fa; --line: #d8dee6; --band: #ffe2d6; --edge: #c2410c; --dot: #2b6cb0; --bad: #b91c1c; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; } main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 60px; }
+  section { margin: 0 0 48px; } h1 { font-size: 27px; margin: 0; } h1.fail { color: var(--bad); } h1.careful { color: var(--edge); } .sub { color: var(--dim); margin: 2px 0 16px; }
+  svg { width: 100%; display: block; background: #fff; border: 1px solid var(--line); } text { font: 12px system-ui; fill: var(--dim); }
+  .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; margin: 14px 0; } th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; } th { font-weight: 500; color: var(--dim); } :is(th, td):is(:first-child, :last-child) { text-align: left; }
+  code { font: 13px ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; } li { margin: 4px 0; } .bad { color: var(--bad); }
+</style>
+<main id="main"></main>
+<script>
+const DATA = /*DATA*/null;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const ms = (v) => (v == null ? "-" : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${v.toFixed(1)} ms`);
+const TITLE = { ok: "Go", careful: "Careful", fail: "Do not run this" };
+const W = 1000, H = 260, L = 58, B = 26, LOW = 0.0002;
+const chart = (r) => {
+  const end = Math.max(...r.shots.map((s) => s.end), 1), top = Math.max(1, ...r.shots.map((s) => s.end - s.due));
+  const x = (t) => L + (t / end) * (W - L - 10), y = (s) => 10 + (1 - Math.log(Math.max(s, LOW) / LOW) / Math.log(top / LOW)) * (H - B - 10);
+  const bands = r.steps.map((s) => `<rect x="${x(s.start)}" y="0" width="${Math.max(2, x(s.end) - x(s.start))}" height="${H - B}" fill="var(--band)"/><line x1="${x(s.start)}" x2="${x(s.start)}" y1="0" y2="${H - B}" stroke="var(--edge)"/>`).join("");
+  const grid = [0.001, 0.01, 0.1, 1, 10].filter((t) => t <= top).map((t) => `<line x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L - 7}" y="${y(t) + 4}" text-anchor="end">${ms(t * 1000).replace(".0", "")}</text>`).join("");
+  const dots = r.shots.map((s) => `<circle cx="${x(s.due).toFixed(1)}" cy="${y(s.end - s.due).toFixed(1)}" r="${s.error ? 3.2 : 2}" fill="var(${s.error ? "--bad" : "--dot"})" opacity="${s.error ? 1 : 0.5}"/>`).join("");
+  const ticks = Array.from({ length: Math.floor(end) + 1 }, (_, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${i} s</text>`).filter((_, i) => i % Math.ceil(end / 10) === 0).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How long each user query took">${bands}${grid}${dots}${ticks}</svg>`;
+};
+document.getElementById("main").innerHTML = DATA.map((r) => `<section><h1 class="${r.verdict}">${TITLE[r.verdict]}: ${esc(r.name)}</h1>
+  <p class="sub">Longest time a user query was stuck: <b>${ms(r.stopped * 1000)}</b>. Each dot is one query; the band is the change; red dots failed.</p>${r.error ? `<p class="bad">${esc(r.error)}</p>` : ""}${chart(r)}
+  <ol>${r.steps.map((s) => `<li><code>${esc(s.sql)}</code><br>${ms((s.end - s.start) * 1000)}, ${s.waiting} user queries waiting at once</li>`).join("")}</ol>
+  <div class="scroll"><table><tr><th>Query</th><th>Usual</th><th>Worst during</th><th>After</th><th>Failed</th></tr>${r.queries.map((q) => `<tr><td>${esc(q.name)}</td><td>${ms(q.usual_ms)}</td><td>${ms(q.worst_during_ms)}</td><td>${ms(q.after_ms)}</td><td class="bad">${q.failed || ""} ${esc(q.errors[0] ?? "")}</td></tr>`).join("")}</table></div>
+  <ul>${[...r.lost, ...(r.undo ?? [])].map((x) => `<li class="bad">${esc(x)}</li>`).join("")}</ul></section>`).join("");
+</script>
+</html>

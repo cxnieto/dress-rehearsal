@@ -1,0 +1,7 @@
+services:
+  rehearsal:
+    image: postgres:17
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports: ["127.0.0.1:5544:5432"]
+    tmpfs: [/var/lib/postgresql/data]
