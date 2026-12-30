@@ -84,3 +84,24 @@ def test_the_copy_is_removed():
     go("SELECT 1")
     with psycopg.connect(SERVER) as db:
         assert db.execute("SELECT count(*) FROM pg_database WHERE datname LIKE 'rehearsal\\_%'").fetchone()[0] == 0
+
+
+@needs_server
+@pytest.mark.parametrize(
+    ("up", "left"),
+    [
+        ("ALTER TABLE item ALTER COLUMN name SET DEFAULT 'x'", "item.name default 'x'"),
+        ("CREATE VIEW cheap AS SELECT id FROM item WHERE price < 1", "view cheap"),
+        ("CREATE TYPE size AS ENUM ('s', 'm')", "type size 's', 'm'"),
+        ("CREATE SEQUENCE tickets", "sequence tickets"),
+        ("CREATE FUNCTION one() RETURNS int LANGUAGE sql AS 'SELECT 1'", "FUNCTION public.one()"),
+        ("ALTER TABLE item ENABLE ROW LEVEL SECURITY; CREATE POLICY mine ON item USING (id > 0)", "policy mine on item"),
+        (
+            "CREATE FUNCTION t() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'; CREATE TRIGGER touch BEFORE UPDATE ON item FOR EACH ROW EXECUTE FUNCTION t()",
+            "CREATE TRIGGER touch",
+        ),
+    ],
+)
+def test_an_undo_that_forgets_something_is_told(up, left):
+    result = go(up, down="SELECT 1")
+    assert result.verdict == "careful" and any(left in x for x in result.undo)

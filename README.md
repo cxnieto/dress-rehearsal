@@ -25,7 +25,7 @@ Linters such as [Squawk](https://github.com/sbdchd/squawk) read the SQL and warn
 - **How long** do users wait, with *your* number of rows and *your* queries?
 - **What data** changes or disappears? "orders.total: 1,500,000 values changed, for example '0.01' became '0'".
 - Does the **code that is still running** break while you deploy?
-- Does the **undo script** really undo it?
+- Does the **undo script** really undo it? It compares tables, defaults, indexes, constraints, views, triggers, functions, types, sequences and policies.
 
 ![Timeline of each user query before, during and after the change, and the same with the safer version](docs/report.png)
 

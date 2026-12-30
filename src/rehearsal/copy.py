@@ -112,6 +112,27 @@ def losses(db, kept):
     return out
 
 
+OWN = "n.nspname NOT IN ('pg_catalog', 'information_schema', %(before)s) AND n.nspname NOT LIKE 'pg_toast%%'"
+EXTENSION = "NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = {}.oid AND d.deptype = 'e')"
+SHAPE = [
+    f"""SELECT c.oid::regclass || '.' || a.attname || ' ' || CASE a.attgenerated WHEN '' THEN 'default ' ELSE 'generated ' END || pg_get_expr(e.adbin, e.adrelid)
+        FROM pg_attrdef e JOIN pg_class c ON c.oid = e.adrelid JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = e.adnum WHERE {OWN}""",
+    f"""SELECT c.oid::regclass || '.' || a.attname || ' identity ' || a.attidentity::text FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace WHERE a.attidentity <> '' AND {OWN}""",
+    f"""SELECT 'view ' || c.oid::regclass || ' ' || pg_get_viewdef(c.oid) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE c.relkind IN ('v', 'm') AND {EXTENSION.format("c")} AND {OWN}""",
+    f"""SELECT 'sequence ' || c.oid::regclass FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'S' AND {OWN}""",
+    f"""SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE NOT t.tgisinternal AND {OWN}""",
+    f"""SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE p.prokind IN ('f', 'p') AND {EXTENSION.format("p")} AND {OWN}""",
+    f"""SELECT 'type ' || t.oid::regtype || ' ' || string_agg(quote_literal(v.enumlabel), ', ' ORDER BY v.enumsortorder) FROM pg_enum v
+        JOIN pg_type t ON t.oid = v.enumtypid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE {OWN} GROUP BY t.oid""",
+    f"""SELECT 'policy ' || p.polname || ' on ' || c.oid::regclass || ' ' || coalesce(pg_get_expr(p.polqual, p.polrelid), '') || ' ' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')
+        FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {OWN}""",
+]
+
+
 def shape(db):
     """The structure as comparable text, to check that an undo script really undoes."""
     found = [f"{s}.{t}: {columns(db, sql.Identifier(s, t))}" for s, t in tables(db)]
@@ -120,4 +141,7 @@ def shape(db):
     found += [r[0] for r in db.execute(rule)]
     nulls = """SELECT attrelid::regclass || '.' || attname || ' not null' FROM pg_attribute JOIN pg_class c ON c.oid = attrelid
         JOIN pg_namespace n ON n.oid = relnamespace WHERE attnotnull AND attnum > 0 AND relkind = 'r' AND nspname NOT IN ('pg_catalog', 'information_schema', %s) ORDER BY 1"""
-    return sorted(found + [r[0] for r in db.execute(nulls, (BEFORE,))])
+    found += [r[0] for r in db.execute(nulls, (BEFORE,))]
+    for query in SHAPE:
+        found += [r[0] for r in db.execute(query, {"before": BEFORE})]
+    return sorted(found)
